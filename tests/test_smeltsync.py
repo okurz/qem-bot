@@ -200,6 +200,23 @@ def test_create_record_no_request_set() -> None:
     assert record["rr_number"] is None
 
 
+@pytest.mark.parametrize(
+    ("packages", "expected_count"),
+    [([{"name": "pkg"}], 1), ([], 0)],
+)
+def test_create_list_skips_records_without_packages(packages: list[dict[str, str]], expected_count: int) -> None:
+    sub = {
+        "project": "SUSE:Maintenance:123",
+        "emu": False,
+        "packages": packages,
+        "repositories": [],
+        "crd": None,
+        "priority": 0,
+        "requestSet": [],
+    }
+    assert len(SMELTSync.create_list([sub])) == expected_count
+
+
 def test_is_revoked_true() -> None:
     rr_number = {"status": {"name": "revoked"}, "reviewSet": [{"foo": "bar"}]}
     assert SMELTSync.is_revoked(rr_number)
