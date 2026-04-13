@@ -75,6 +75,7 @@ def testload_build_info_no_match(caplog: pytest.LogCaptureFixture, mocker: Mocke
     }
     res = load_build_info(config, config.build_regex, approver.get_regex_match)
     assert res == set()
+    assert "Found file: SLES-16.0-x86_64-Build1.1-Source.report.spdx.json" not in caplog.text
     config.product_regex = "SLES"
     mocker.patch("openqabot.loader.buildinfo.retried_requests.get").return_value.json.return_value = {
         "data": [{"name": "SLES-brokenversion-Online-x86_64-Build1.1-Source.report.spdx.json"}]
