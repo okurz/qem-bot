@@ -170,6 +170,10 @@ class Submission:
     @classmethod
     def create(cls, data: dict) -> Submission | None:
         """Create a Submission instance from a dictionary, handling errors."""
+        if "error" in data:
+            log.warning("Invalid submission data: %s", data.get("error"))
+            return None
+
         sub_id = f"{data.get('type') or config.settings.default_submission_type}:{data.get('number')}"
         try:
             return cls(data)
