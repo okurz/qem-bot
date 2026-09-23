@@ -11,9 +11,11 @@ import pytest
 import responses
 from responses import registries
 
+from openqabot.config import settings
 from openqabot.loader.config import get_yml_list
 from openqabot.types.types import Data
 from openqabot.utils import (
+    TimeoutSession,
     compare_submission_data,
     create_logger,
     extract_contact_from_description,
@@ -127,6 +129,17 @@ def test_make_retry_session(mocker: MockerFixture) -> None:
     req = retry3.get("http://host.some")
     assert req.status_code == 404
     assert rsp4.call_count == 1
+
+
+def test_timeout_session_default_timeout(mocker: MockerFixture) -> None:
+    """Test that TimeoutSession sets the default timeout."""
+    session = TimeoutSession()
+    mock_super = mocker.patch("requests.Session.request")
+    session.get("http://example.com")
+    mock_super.assert_called_once()
+    _, kwargs = mock_super.call_args
+    assert "timeout" in kwargs
+    assert kwargs["timeout"] == settings.url_timeout
 
 
 def test_get_yml_list_single_file_yml(tmp_path: Path) -> None:

@@ -133,6 +133,27 @@ def number_of_retries(fallback: int = 3) -> int:
     return int(os.environ.get("QEM_BOT_RETRIES", 0 if "PYTEST_VERSION" in os.environ else fallback))
 
 
+class TimeoutSession(Session):
+    """A requests Session with a default timeout and verbose logging of requests."""
+
+    def request(self, method: str, url: str, *args: Any, **kwargs: Any) -> Any:  # ruff: ignore[any-type]
+        """Send request with default timeout and logging."""
+        # Import config inside the method to avoid circular dependencies
+        from .config import settings  # ruff: ignore[import-outside-top-level] # Avoid circular imports between config.py and utils.py
+
+        kwargs.setdefault("timeout", settings.url_timeout)
+        log = logging.getLogger("bot")
+        log.debug("Requesting %s %s (timeout=%s)", method, url, kwargs.get("timeout"))
+        try:
+            resp = super().request(method, url, *args, **kwargs)
+        except Exception as e:
+            log.debug("Request to %s %s failed: %s", method, url, e)
+            raise
+        else:
+            log.debug("Response from %s %s: status %d", method, url, resp.status_code)
+            return resp
+
+
 def make_retry_session(
     retries: int,
     backoff_factor: float,
@@ -146,7 +167,7 @@ def make_retry_session(
             status_forcelist=status_forcelist,
         ),
     )
-    http = Session()
+    http = TimeoutSession()
     http.mount("https://", adapter)
     http.mount("http://", adapter)
 
