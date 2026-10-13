@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import re
+import socket
 from argparse import Namespace
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any
@@ -164,6 +165,15 @@ def _reset_settings(monkeypatch: pytest.MonkeyPatch, _session_settings: dict[str
 @pytest.fixture(autouse=True)
 def _mock_load_dotenv(mocker: MockerFixture) -> None:
     mocker.patch("openqabot.main.load_dotenv")
+
+
+@pytest.fixture(autouse=True)
+def _disable_socket(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _fail_socket(*_args: Any, **_kwargs: Any) -> None:
+        msg = "Network calls are isolated and disabled in tests"
+        raise RuntimeError(msg)
+
+    monkeypatch.setattr(socket, "socket", _fail_socket)
 
 
 @pytest.fixture
