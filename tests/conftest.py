@@ -154,9 +154,9 @@ def _session_settings() -> dict[str, Any]:
 
 
 @pytest.fixture(autouse=True)
-def _reset_settings(mocker: MockerFixture, _session_settings: dict[str, Any]) -> None:
+def _reset_settings(monkeypatch: pytest.MonkeyPatch, _session_settings: dict[str, Any]) -> None:
     # Maintain consistent environment and reset singleton settings for every test
-    mocker.patch.dict(os.environ, {"OBS_URL": _session_settings["obs_url"]})
+    monkeypatch.setenv("OBS_URL", _session_settings["obs_url"])
     for key, value in _session_settings.items():
         setattr(config_module.settings, key, value)
 
