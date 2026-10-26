@@ -11,9 +11,10 @@ import responses
 from openqa_client.exceptions import RequestError
 from pytest_mock import MockerFixture
 
-from openqabot.config import settings
+from openqabot.config import DEFAULT_SUBMISSION_TYPE, settings
 from openqabot.errors import FetchJobsError
 from openqabot.subsyncres import SubResultsSync
+from openqabot.types.submission_key import SubmissionKey
 
 openqa_url = (
     "http://instance.qa/api/v1/jobs?scope=relevant&latest=1&flavor=FakeFlavor&distri=linux&build=123"
@@ -23,7 +24,8 @@ openqa_url = (
 
 @pytest.fixture
 def get_a_s(mocker: MockerFixture) -> Generator[None]:
-    return mocker.patch("openqabot.subsyncres.get_active_submissions", return_value=[(100, None, None)])
+    key = SubmissionKey(DEFAULT_SUBMISSION_TYPE, "SUSE:Maintenance:100", 100)
+    return mocker.patch("openqabot.subsyncres.get_active_submissions", return_value=[key])
 
 
 @pytest.fixture
@@ -63,7 +65,7 @@ def test_fetch_failure_names_settings(caplog: pytest.LogCaptureFixture, args: Na
     with pytest.raises(FetchJobsError) as exc_info:
         syncer()
 
-    assert "submission None:100 settings 110 (linux 13.3 FakeFlavor arch build 123)" in str(exc_info.value)
+    assert "submission smelt:100 settings 110 (linux 13.3 FakeFlavor arch build 123)" in str(exc_info.value)
     assert "Bad Gateway" in str(exc_info.value)
 
 

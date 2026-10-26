@@ -25,6 +25,7 @@ from .types import ChannelType, ProdVer, Repos, get_channel_type
 
 if TYPE_CHECKING:
     from .submission import Submission
+    from .submission_key import SubmissionKey
 
 log = getLogger("bot.types.submissions")
 
@@ -113,19 +114,20 @@ class Submissions(BaseConf):
         return chan.product, chan.version, chan.arch
 
     @staticmethod
-    def _get_scheduled_jobs(sub_id: int, project: str, submission_type: str) -> list[dict[str, Any]]:
+    def _get_scheduled_jobs(key: SubmissionKey) -> list[dict[str, Any]]:
         """Fetch scheduled jobs from the dashboard, raising DashboardError on failure."""
-        url = settings.dashboard_url("api", "incident_settings", sub_id)
-        params = {"project": project, "type": submission_type}
+        url = settings.dashboard_url("api", "incident_settings", key.number)
         try:
-            res = retried_requests.get(url, headers=settings.dashboard_token_dict, params=params).json()
+            res = retried_requests.get(
+                url, headers=settings.dashboard_token_dict, params=key.to_dashboard_params()
+            ).json()
         except (requests.exceptions.RequestException, json.JSONDecodeError) as e:
-            log.exception("Dashboard API error: Could not retrieve scheduled jobs for submission %s", sub_id)
+            log.exception("Dashboard API error: Could not retrieve scheduled jobs for submission %s", key)
             raise DashboardError from e
         return res if isinstance(res, list) else []
 
     @staticmethod
-    def find_scheduled_job(ctx: SubContext, ver: str, submission_type: str) -> dict[str, Any] | None:
+    def find_scheduled_job(ctx: SubContext, ver: str) -> dict[str, Any] | None:
         """Return the dashboard row of the already scheduled job matching this context, if any.
 
         If the dashboard API fails, treat the job as already scheduled so a
@@ -136,7 +138,7 @@ class Submissions(BaseConf):
             return None
 
         try:
-            jobs = Submissions._get_scheduled_jobs(ctx.sub.id, ctx.sub.project, submission_type)
+            jobs = Submissions._get_scheduled_jobs(ctx.sub.key)
         except DashboardError:
             return {}
 
@@ -148,6 +150,13 @@ class Submissions(BaseConf):
                 and job["arch"] == ctx.arch
                 and job["version"] == ver
                 and job.get("settings", {}).get("REPOHASH") == revs
+                # Settings of a Gitea PR must also belong to the commit OBS built
+                # for it; entries recorded before the marker existed count as stale.
+                and (
+                    not ctx.sub.is_gitea
+                    or not ctx.sub.scminfo
+                    or job.get("settings", {}).get("SCMINFO") == ctx.sub.scminfo
+                )
             ),
             None,
         )
@@ -221,11 +230,7 @@ class Submissions(BaseConf):
         if self._is_invalid_package_or_channel(ctx, matches):
             return True
 
-        if (
-            not cfg.ignore_onetime
-            and (matched := self.find_scheduled_job(ctx, self.settings["VERSION"], submission_type=ctx.sub.type))
-            is not None
-        ):
+        if not cfg.ignore_onetime and (matched := self.find_scheduled_job(ctx, self.settings["VERSION"])) is not None:
             log.info("Submission %s already scheduled for %s on %s", ctx.sub, ctx.flavor, ctx.arch)
             try:
                 reprioritize.scheduled(ctx, matched, self.get_priority(ctx))
@@ -255,6 +260,9 @@ class Submissions(BaseConf):
             **({"__CI_JOB_URL": cfg.ci_url} if cfg.ci_url else {}),
             **({"KGRAFT": "1"} if sub.livepatch else {}),
             **({"RRID": sub.rrid} if sub.rrid else {}),
+            # Gitea PRs have no release request; the commit OBS built for the PR
+            # is what identifies their round.
+            **({"SCMINFO": sub.scminfo} if sub.is_gitea and sub.scminfo else {}),
         }
 
     @staticmethod
@@ -302,8 +310,9 @@ class Submissions(BaseConf):
         else:
             url = f"{settings.smelt_url}/incident/{sub.id}"
         settings_data["__SOURCE_CHANGE_URL"] = url
-        query = urlencode({"project": sub.project, "type": sub.type})
-        settings_data["__DASHBOARD_INCIDENT_URL"] = f"{settings.dashboard_url('incident', sub.id)}?{query}"
+        key = sub.key
+        query = urlencode(key.to_dashboard_params())
+        settings_data["__DASHBOARD_INCIDENT_URL"] = f"{settings.dashboard_url('incident', key.number)}?{query}"
 
     @staticmethod
     def apply_pc_images(settings: dict[str, Any]) -> dict[str, Any] | None:

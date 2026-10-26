@@ -3,7 +3,7 @@
 """Sync submission results."""
 
 from argparse import Namespace
-from itertools import chain, starmap
+from itertools import chain
 from logging import getLogger
 
 from .loader.qem import get_active_submissions, get_submission_settings_data
@@ -25,7 +25,7 @@ class SubResultsSync(SyncRes):
     def __call__(self) -> int:
         """Run the synchronization process."""
         log.info("Synchronizing results for %s active submissions...", len(self.active))
-        submissions = list(chain.from_iterable(starmap(get_submission_settings_data, self.active)))
+        submissions = list(chain.from_iterable(map(get_submission_settings_data, self.active)))
         full = self.fetch_job_results(submissions)
 
         total_jobs = sum(len(job_results) for job_results in full.values())
