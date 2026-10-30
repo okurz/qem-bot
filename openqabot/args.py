@@ -768,6 +768,22 @@ def increment_approve(  # ruff: ignore[too-many-arguments]
             help="DEPRECATED: Ignored, increment definitions are read from the global --configs option",
         ),
     ] = None,
+    approve: Annotated[
+        bool,
+        typer.Option(
+            "--approve/--no-approve",
+            envvar="QEM_BOT_APPROVE",
+            help="Approve the product increment on OBS/IBS if all tests passed",
+        ),
+    ] = True,
+    evaluate: Annotated[
+        bool,
+        typer.Option(
+            "--evaluate/--no-evaluate",
+            envvar="QEM_BOT_EVALUATE",
+            help="Fetch and evaluate openQA job results",
+        ),
+    ] = True,
     comment: comment_option = True,
     enable_detailed_comments: enable_detailed_comments_option = None,
     fallback_contact: fallback_contact_option = None,
@@ -794,6 +810,8 @@ def increment_approve(  # ruff: ignore[too-many-arguments]
     args.build_listing_sub_path = build_listing_sub_path
     args.build_regex = build_regex
     args.product_regex = product_regex
+    args.approve = approve
+    args.evaluate = evaluate
     args.comment = comment
 
     _apply_detailed_comment_options(
@@ -804,8 +822,8 @@ def increment_approve(  # ruff: ignore[too-many-arguments]
         max_detailed_comment_entries=max_detailed_comment_entries,
     )
 
-    approve = IncrementApprover(args)
-    if (ret := approve()) != 0:
+    approver = IncrementApprover(args)
+    if (ret := approver()) != 0:
         sys.exit(ret)
 
 

@@ -237,6 +237,8 @@ def prepare_approver(
         flavor="Online-Increments",
         schedule=schedule,
         reschedule=reschedule,
+        approve=True,
+        evaluate=True,
         build_listing_sub_path="product",
         build_regex=BUILD_REGEX,
         product_regex=".*",

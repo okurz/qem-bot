@@ -149,3 +149,16 @@ def test_module_getattr_constants() -> None:
     assert cfg.PI_PRIORITY_SCALE == 5
     with pytest.raises(AttributeError, match="has no attribute non_existent_attr"):
         _ = cfg.non_existent_attr
+
+
+@pytest.mark.parametrize(
+    ("setting_name", "env_var"),
+    [("approve", "QEM_BOT_APPROVE"), ("evaluate", "QEM_BOT_EVALUATE")],
+)
+def test_approve_evaluate_flags_and_env(monkeypatch: pytest.MonkeyPatch, setting_name: str, env_var: str) -> None:
+    """Test approve and evaluate flag defaults and envvar overrides."""
+    assert getattr(Settings(), setting_name) is True
+    assert getattr(Settings(**{setting_name: False}), setting_name) is False
+
+    monkeypatch.setenv(env_var, "False")
+    assert getattr(Settings(), setting_name) is False

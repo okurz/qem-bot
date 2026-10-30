@@ -233,8 +233,14 @@ class IncrementApprover:
         if not all_reasons:
             results_str = "/".join(sorted(ok_results))
             message = f"All {len(approval_status.ok_jobs)} openQA jobs have {results_str}"
-            self.approve_on_obs(str(reqid), message, approval_status.obs_url)
-            log.info("Approving %s: %s", id_msg, message)
+            if getattr(self.args, "approve", True):
+                self.approve_on_obs(str(reqid), message, approval_status.obs_url)
+            log.info(
+                "%s %s: %s",
+                "Approving" if getattr(self.args, "approve", True) else "Approval skipped for",
+                id_msg,
+                message,
+            )
         else:
             reasons_str = "\n\t".join(all_reasons)
             end_str = f"End of reasons for not approving {id_msg}"
@@ -483,6 +489,13 @@ class IncrementApprover:
             return 0
 
         info_str = build_info.format_multi_build(params)
+        if self.args.reschedule:
+            approval_status.reasons_to_disapprove.append(f"Re-scheduling jobs for {info_str}")
+            return self.schedule_openqa_jobs(build_info, params)
+
+        if not getattr(self.args, "evaluate", True):
+            return self.schedule_openqa_jobs(build_info, params) if self.args.schedule else 0
+
         log.debug(
             "Prepared scheduling parameters: %s\nRequesting openQA job results for "
             "OBS request %s/request/show/%s for %s",
@@ -493,10 +506,6 @@ class IncrementApprover:
         )
         unfiltered_results = self.request_openqa_job_results(params, info_str)
         filtered_results = self._filter_results(unfiltered_results)
-
-        if self.args.reschedule:
-            approval_status.reasons_to_disapprove.append(f"Re-scheduling jobs for {info_str}")
-            return self.schedule_openqa_jobs(build_info, params)
 
         openqa_jobs_ready = self.check_openqa_jobs(filtered_results, build_info, params)
         if openqa_jobs_ready is JobState.FINISHED:
@@ -582,6 +591,8 @@ class IncrementApprover:
             for config_inc in configs:
                 error_count += self.process_request_for_config(request, config_inc, build_infos, resolved_obs_url)
 
+        if not (getattr(self.args, "approve", True) or self.comment):
+            return error_count
         for request in self.requests_to_approve.values():
             error_count += self.handle_approval(request)
         return error_count

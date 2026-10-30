@@ -221,6 +221,28 @@ def test_increment_approve_ignores_deprecated_increment_config(
     assert [config.distri for config in configs] == ["foo", "bar"]
 
 
+def test_increment_approve_flags(mocker: MockerFixture, tmp_path: Path) -> None:
+    approve = mocker.patch("openqabot.args.IncrementApprover")
+    approve.return_value.return_value = 0
+    result = runner.invoke(app, ["--token", "foo", "--configs", str(tmp_path), "increment-approve"])
+    assert result.exit_code == 0
+    approve.assert_called_once()
+    args = approve.call_args[0][0]
+    assert args.approve is True
+    assert args.evaluate is True
+
+    approve.reset_mock()
+    result = runner.invoke(
+        app,
+        ["--token", "foo", "--configs", str(tmp_path), "increment-approve", "--no-approve", "--no-evaluate"],
+    )
+    assert result.exit_code == 0
+    approve.assert_called_once()
+    args = approve.call_args[0][0]
+    assert args.approve is False
+    assert args.evaluate is False
+
+
 def test_amqp(mocker: MockerFixture, tmp_path: Path) -> None:
     amqp = mocker.patch("openqabot.args.AMQP")
     amqp.return_value.return_value = 0

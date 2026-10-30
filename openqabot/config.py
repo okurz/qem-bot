@@ -132,6 +132,8 @@ class Settings(BaseSettings):
     url_timeout: int = 60
     # Detailed comments settings
     enable_detailed_comments: bool = Field(default=True, alias="QEM_ENABLE_DETAILED_COMMENTS")
+    approve: bool = Field(default=True, alias="QEM_BOT_APPROVE")
+    evaluate: bool = Field(default=True, alias="QEM_BOT_EVALUATE")
     fallback_contact: str = Field(default="Contact openQA test maintainers", alias="QEM_FALLBACK_CONTACT")
     generic_tool_issues_contact: str = Field(
         default="Contact qem-bot maintainers for generic questions", alias="QEM_GENERIC_TOOL_ISSUES_CONTACT"

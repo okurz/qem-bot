@@ -325,3 +325,27 @@ def test_approve_on_obs_exception_fallback(caplog: pytest.LogCaptureFixture, moc
     mock_from_api.assert_called_once_with(settings.obs_url, 123)
     mock_change_state.assert_called_once()
     assert "Failed to fetch request 123 from API to count pending reviews" in caplog.text
+
+
+def test_handle_approval_no_approve(caplog: pytest.LogCaptureFixture, mocker: MockerFixture) -> None:
+    approver = prepare_approver(caplog)
+    approver.args.approve = False
+    req = mocker.Mock(spec=osc.core.Request)
+    req.reqid = 123
+    status = ApprovalStatus(
+        req,
+        ok_jobs={1},
+        reasons_to_disapprove=[],
+        processed_jobs=set(),
+        builds=set(),
+        jobs=[],
+        obs_url="https://api.suse.de",
+    )
+    mock_osc_change = mocker.patch("osc.core.change_review_state")
+
+    approver.handle_approval(status)
+    mock_osc_change.assert_not_called()
+    assert (
+        "Approval skipped for OBS request https://build.suse.de/request/show/123: "
+        "All 1 openQA jobs have passed/softfailed" in caplog.text
+    )
