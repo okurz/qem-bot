@@ -2,6 +2,9 @@ version = 1
 revision = 5
 requires-python = "==3.13.*"
 
+[manifest]
+overrides = [{ name = "sh", marker = "sys_platform != 'win32'", specifier = ">=2.2.4" }]
+
 [[package]]
 name = "annotated-doc"
 version = "0.0.4"

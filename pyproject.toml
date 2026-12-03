@@ -55,6 +55,12 @@ dev = [
     "gitlint-core==0.19.1",
 ]
 
+[tool.uv]
+# gitlint-core's pinned "trusted-deps" extra declares sh==1.14.3 (< 2.2.4,
+# GHSA-q38v-wp89-2w55). Upstream gitlint has no release without that pin, and
+# gitlint works with sh 2.x (our CI installs gitlint-core without the extra).
+override-dependencies = ["sh>=2.2.4; sys_platform != 'win32'"]
+
 [tool.pytest_env]
 QEM_DASHBOARD_URL = { unset = true }
 
